@@ -27,24 +27,24 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 # 1. PARAMÈTRES (à modifier librement)
 # ----------------------------------------------------------------------------
 PORTFOLIO = {            # ticker : poids
-    "SPY": 0.25,         # actions US
-    "EFA": 0.15,         # actions développés hors US
-    "EEM": 0.10,         # actions émergents
-    "AGG": 0.20,         # obligations agrégées
-    "LQD": 0.10,         # obligations corporate IG
-    "IEF": 0.05,         # Treasuries 7-10 ans
-    "GLD": 0.10,         # or
-    "VNQ": 0.05,         # immobilier coté
+    "SPY": 0.25,
+    "EFA": 0.20,
+    "EEM": 0.15,
+    "VNQ": 0.10,
+    "GLD": 0.10,
+    "AGG": 0.10,
+    "LQD": 0.05,
+    "IEF": 0.05,
 }
-BENCHMARK = {"ACWI": 0.60, "AGG": 0.40}   # benchmark composite 60/40
-FUND_NAME = "Fonds Démo Multi-Actifs"
+BENCHMARK = {"ACWI": 0.80, "AGG": 0.20}   # benchmark 80/20
+FUND_NAME = "Portefeuille Multi-Actifs Dynamique"
 
-LIMITS = {               # limites type « Risk Management / Contrôle Permanent »
-    "max_weight": 0.25,          # poids max par ligne
-    "var95_1d": 0.020,           # VaR 95 % 1 jour max (2 %)
-    "max_drawdown": -0.10,       # alerte si drawdown < -10 %
-    "tracking_error": 0.06,      # TE annualisée max
-    "vol": 0.12,                 # volatilité annualisée max
+LIMITS = {               # limites type Risk Management / Controle Permanent
+    "max_weight": 0.25,
+    "var95_1d": 0.020,
+    "max_drawdown": -0.10,
+    "tracking_error": 0.06,
+    "vol": 0.15,
 }
 TRADING_DAYS = 252
 
@@ -136,10 +136,11 @@ def check_limits(m, weights):
 # 4. SORTIES : graphiques, Excel, PDF
 # ----------------------------------------------------------------------------
 def make_charts(cum_p, cum_b, dd, outdir):
+    plt.rcParams["font.family"] = "serif"
     p1 = os.path.join(outdir, "perf.png")
     fig, ax = plt.subplots(figsize=(7, 3))
     (cum_p * 100).plot(ax=ax, label="Portefeuille", color="#1f3a5f", lw=1.6)
-    (cum_b * 100).plot(ax=ax, label="Benchmark", color="#c0392b", lw=1.2, ls="--")
+    (cum_b * 100).plot(ax=ax, label="Benchmark", color="#7f8c8d", lw=1.2, ls="--")
     ax.set_title("Performance (base 100)", fontsize=10)
     ax.legend(fontsize=8); ax.grid(alpha=.3); ax.set_xlabel("")
     fig.tight_layout(); fig.savefig(p1, dpi=160); plt.close(fig)
@@ -169,13 +170,15 @@ def fmt(k, v):
 
 def export_pdf(path, metrics, weights, alerts, charts, demo):
     st = getSampleStyleSheet()
+    st["Title"].fontName = "Times-Bold"
+    st["Normal"].fontName = "Times-Roman"
+    st["Heading3"].fontName = "Times-Bold"
     doc = SimpleDocTemplate(path, pagesize=A4, leftMargin=1.5*cm, rightMargin=1.5*cm,
                             topMargin=1.2*cm, bottomMargin=1.2*cm)
-    s = [Paragraph(f"<b>{FUND_NAME}</b> — Factsheet", st["Title"]),
-         Paragraph(f"Au {dt.date.today():%d/%m/%Y}"
-                   + (" — <i>données simulées (démo)</i>" if demo else ""), st["Normal"]),
-         Spacer(1, 8), Image(charts[0], width=13*cm, height=5.1*cm),
-         Image(charts[1], width=13*cm, height=3.7*cm), Spacer(1, 6)]
+    titre = Paragraph(f"<b>{FUND_NAME}</b>", st["Title"])
+    date_txt = f"Au {dt.date.today():%d/%m/%Y}" + (" - <i>données simulées (démo)</i>" if demo else "")
+    s = [titre, Paragraph(date_txt, st["Normal"]),
+         Spacer(1, 8), Image(charts[0], width=16*cm, height=6.8*cm), Spacer(1, 6)]
 
     keys = list(metrics)
     half = (len(keys) + 1) // 2
@@ -183,14 +186,14 @@ def export_pdf(path, metrics, weights, alerts, charts, demo):
              keys[i+half] if i+half < len(keys) else "",
              fmt(keys[i+half], metrics[keys[i+half]]) if i+half < len(keys) else ""] for i in range(half)]
     t = Table(rows, colWidths=[5*cm, 3*cm, 5*cm, 3*cm])
-    t.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 8), ("GRID", (0, 0), (-1, -1), .3, colors.grey),
+    t.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 9), ("FONTNAME", (0, 0), (-1, -1), "Times-Roman"), ("GRID", (0, 0), (-1, -1), .3, colors.grey),
                            ("BACKGROUND", (0, 0), (0, -1), colors.whitesmoke),
                            ("BACKGROUND", (2, 0), (2, -1), colors.whitesmoke)]))
     s += [Paragraph("<b>Indicateurs clés</b>", st["Heading3"]), t, Spacer(1, 6)]
 
     pos = [["Ticker", "Poids"]] + [[k, f"{v:.1%}"] for k, v in weights.items()]
     tp = Table(pos, colWidths=[3*cm, 3*cm])
-    tp.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 8), ("GRID", (0, 0), (-1, -1), .3, colors.grey),
+    tp.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 9), ("FONTNAME", (0, 0), (-1, -1), "Times-Roman"), ("GRID", (0, 0), (-1, -1), .3, colors.grey),
                             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1f3a5f")),
                             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white)]))
     s += [Paragraph("<b>Positions</b>", st["Heading3"]), tp, Spacer(1, 6),
@@ -200,8 +203,7 @@ def export_pdf(path, metrics, weights, alerts, charts, demo):
             s.append(Paragraph(f"<font color='red'>ALERTE {a}</font> : {d}", st["Normal"]))
     else:
         s.append(Paragraph("<font color='green'>Toutes les limites sont respectées.</font>", st["Normal"]))
-    s += [Spacer(1, 8), Paragraph("<font size=6>Document généré automatiquement à titre pédagogique. "
-                                  "Les performances passées ne préjugent pas des performances futures.</font>",
+    s += [Spacer(1, 8), Paragraph("<font size=6>Les performances passées ne préjugent pas des performances futures.</font>",
                                   st["Normal"])]
     doc.build(s)
 
